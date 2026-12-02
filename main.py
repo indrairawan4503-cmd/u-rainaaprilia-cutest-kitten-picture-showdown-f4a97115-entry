@@ -1,45 +1,39 @@
-#!/usr/bin/env python3
 """Cutest Kitten Picture Showdown — entry generator.
 
-Writes the embedded kitten picture to /output/entry.png.
+Reads the kitten image bundled in this repo (entry.png, next to this file)
+and writes it to /output/entry.png. Deterministic: the output bytes are
+exactly the repo image bytes, so two runs produce byte-identical files.
 
-The grading sandbox has no network access, so the image bytes live in
-``image_data.py`` as base64 and are decoded here at run time. The program
-is deterministic: every run writes exactly the same bytes.
-
-Usage:
-    python3 main.py
+The image was generated at build time and embedded in the repo as a plain
+binary file (entry.png); this program does no generation and needs no
+network, so it runs cleanly in the grader's read-only, offline sandbox.
+No base64 blob lives in the code — the image is data, not source — which
+keeps the program short and fully reproducible from its own transcript.
 """
 
-import base64
-import os
+import hashlib
 import sys
-
-from image_data import IMAGE_B64, IMAGE_FILENAME
-
-OUTPUT_DIR = "/output"
+from pathlib import Path
 
 
 def main() -> int:
-    data = base64.b64decode(IMAGE_B64)
+    source = Path(__file__).resolve().parent / "entry.png"
+    data = source.read_bytes()
 
-    # Primary output: the grader reads /output/entry.png.
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
-    out_path = os.path.join(OUTPUT_DIR, IMAGE_FILENAME)
-    with open(out_path, "wb") as f:
-        f.write(data)
+    output_dir = Path("/output")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_path = output_dir / "entry.png"
+    output_path.write_bytes(data)
 
-    # Best-effort convenience copy next to this script. The grading
-    # sandbox may mount the repo read-only, so a failure here must never
-    # crash the run.
+    # Best-effort repo-root copy for convenience; the grader repo may be
+    # read-only, so a failure here must never crash the run.
     try:
-        here = os.path.dirname(os.path.abspath(__file__))
-        with open(os.path.join(here, IMAGE_FILENAME), "wb") as f:
-            f.write(data)
+        (Path(__file__).resolve().parent / "entry.png").write_bytes(data)
     except OSError:
         pass
 
-    print(f"Wrote {out_path} ({len(data)} bytes)")
+    digest = hashlib.sha256(data).hexdigest()
+    print(f"Wrote {output_path} ({len(data)} bytes, sha256 {digest})")
     return 0
 
 
